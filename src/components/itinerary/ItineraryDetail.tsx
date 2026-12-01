@@ -13,6 +13,7 @@ import { ItineraryHeader } from '@/components/itinerary/ItineraryHeader';
 import { FixedActionButtons } from '@/components/layout/FixedActionButtons';
 import { DayPagination } from '@/components/layout/DayPagination';
 import { ItineraryAccessGate } from '@/components/itinerary/ItineraryAccessGate';
+import { BucketListPrompt } from '@/components/itinerary/BucketListPrompt';
 import { useDayParam } from '@/hooks/useDayParam';
 import { useGetItinerary } from '@/hooks/useGetItinerary';
 import { useGetItineraryDay } from '@/hooks/useGetItineraryDay';
@@ -213,6 +214,14 @@ const ItineraryDetail: React.FC<ItineraryDetailProps> = ({ id }) => {
             <LargeText>
               まだ旅程の詳細が登録されていません。「編集」ボタンから旅程を追加してください。
             </LargeText>
+          )}
+
+          {access.isOwner && (
+            <BucketListPrompt
+              id={metadata.id}
+              title={metadata.title}
+              dates={metadata.dayPlanSummaries.map((d) => d.date)}
+            />
           )}
 
           <FixedActionButtons
