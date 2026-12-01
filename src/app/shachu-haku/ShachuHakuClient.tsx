@@ -492,7 +492,7 @@ export default function ShachuHakuClient() {
               <Link href="/shachu-haku/shindan" className="flex-1 sm:flex-initial">
                 <Button
                   variant="outline"
-                  className="w-full cursor-pointer whitespace-nowrap border-pink-500 text-pink-600 hover:bg-pink-50 dark:hover:bg-pink-950"
+                  className="w-full cursor-pointer whitespace-nowrap border-pink-500 text-pink-600 dark:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-950"
                 >
                   <Sparkles className="w-4 h-4" />
                   スポット診断
@@ -596,7 +596,7 @@ export default function ShachuHakuClient() {
                 spotPopup
               ) : (
                 <>
-                  <CardTitle className="flex items-center justify-between gap-2 text-base sm:text-lg md:text-xl mb-0">
+                  <h2 className="font-semibold leading-none tracking-tight flex items-center justify-between gap-2 text-base sm:text-lg md:text-xl mb-0">
                     <div className="flex items-center gap-2">
                       <MapPin className="w-4 h-4 sm:w-5 sm:h-5" />
                       {loading ? (
@@ -616,7 +616,7 @@ export default function ShachuHakuClient() {
                       label="ポータブル電源セール"
                       shortLabel="ポタ電セール"
                     />
-                  </CardTitle>
+                  </h2>
                   {!loading && activeFilterDescriptions.length > 0 && (
                     <div className="text-sm text-muted-foreground space-y-1 mt-2">
                       {activeFilterDescriptions.map((desc, index) => (

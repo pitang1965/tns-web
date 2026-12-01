@@ -7,6 +7,7 @@ import { EmailVerificationNotice } from '@/components/auth/EmailVerificationNoti
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { H1, LargeText } from '@/components/common/Typography';
 import PremiumBadge from '@/components/common/PremiumBadge';
+import { resizeAvatarUrl } from '@/components/common/UserAvatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { isPremiumMember, getPremiumMemberLabel } from '@/lib/userUtils';
 import { useAdminStatus } from '@/hooks/useAdminStatus';
@@ -46,7 +47,7 @@ export default withPageAuthRequired(function Account() {
           <CardContent className="space-y-4">
             <div className="flex items-center gap-4">
               <Avatar className="h-16 w-16">
-                <AvatarImage src={user.picture || undefined} />
+                <AvatarImage src={resizeAvatarUrl(user.picture, 128)} alt="" />
                 <AvatarFallback>{user.name?.charAt(0) || 'U'}</AvatarFallback>
               </Avatar>
               <div>
