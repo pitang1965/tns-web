@@ -177,5 +177,6 @@ if [[ "$CODE" != "200" ]]; then
 fi
 
 log "5/5 完了: $TAG（外からの応答 $CODE）"
-$REMOTE "cd $VPS_APP_DIR && docker image prune -f >/dev/null; docker images tns-web --format '  残っている版: {{.Tag}} ({{.Size}})'"
+# 新しい順に5版だけ残す。切り戻し先（PREV_TAG）は古くても消さない（切り戻し後のデプロイだと5版より古いことがある）
+$REMOTE "cd $VPS_APP_DIR && docker images tns-web --format '{{.CreatedAt}}\t{{.Tag}}' | sort -r | tail -n +6 | cut -f2 | grep -vxF '${PREV_TAG:-}' | sed 's/^/tns-web:/' | xargs -r docker rmi >/dev/null; docker image prune -f >/dev/null; docker images tns-web --format '  残っている版: {{.Tag}} ({{.Size}})'"
 echo "  切り戻すときは: bash scripts/deploy-vps.sh --rollback"
