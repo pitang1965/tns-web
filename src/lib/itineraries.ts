@@ -243,16 +243,10 @@ export async function deleteAllItinerariesForUser(
 export async function getAllItineraries(): Promise<ClientItineraryDocument[]> {
   await ensureDbConnection();
 
-  try {
-    const itineraries = await ItineraryModel.find({})
-      .sort({ updatedAt: -1 })
-      .lean<ServerItineraryDocument[]>();
+  // 握りつぶさない: 空配列を返すと CSV 取り込みが「既存0件」と誤判定し旅程を二重作成する
+  const itineraries = await ItineraryModel.find({})
+    .sort({ updatedAt: -1 })
+    .lean<ServerItineraryDocument[]>();
 
-    return itineraries.map(toClientItinerary);
-  } catch (error) {
-    logger.error(
-      error instanceof Error ? error : new Error('Error in getAllItineraries'),
-    );
-    return [];
-  }
+  return itineraries.map(toClientItinerary);
 }
