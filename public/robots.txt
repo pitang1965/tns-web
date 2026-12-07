@@ -9,7 +9,6 @@ Allow: /
 # インデックス不要なページをブロック
 Disallow: /admin/
 Disallow: /auth/
-Disallow: /debug
 Disallow: /debug-ua
 Disallow: /account
 Disallow: /api/
