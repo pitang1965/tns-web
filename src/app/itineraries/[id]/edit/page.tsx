@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { auth0 } from '@/lib/auth0';
 import { getItineraryById } from '@/lib/itineraries';
+import { isOwnedBy } from '@/lib/itineraryOwnership';
 import { EditItineraryClient } from '@/components/itinerary/forms/EditItineraryClient';
 import { LoadingState } from '@/components/common/LoadingState';
 
@@ -44,7 +45,11 @@ export default async function EditItineraryPage({ params }: PageProps) {
     redirect(`/auth/login?returnTo=/itineraries/${id}/edit`);
   }
 
-  const itineraryPromise = getItineraryById(id);
+  // getItineraryById は閲覧可否しか見ない。公開旅程だと他人にも owner.email や sharedWith が
+  // RSC ペイロードで渡ってしまうため、編集ページは所有者だけに絞る（保存も所有者しか通らない）
+  const itineraryPromise = getItineraryById(id).then((itinerary) =>
+    itinerary && isOwnedBy(itinerary.owner, session.user) ? itinerary : null,
+  );
 
   return (
     <Suspense

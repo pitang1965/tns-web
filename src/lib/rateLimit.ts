@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 
 // インメモリ固定ウィンドウ方式のレート制限。
 // サーバーレス環境ではインスタンスごとに独立したカウントとなるため
@@ -69,7 +69,13 @@ export function checkRateLimit({
 }
 
 export function getClientIp(request: NextRequest): string {
-  // Vercel等のリバースプロキシ経由ではx-forwarded-forの先頭が実クライアントIP
+  // 本番(VPS)は Cloudflare Tunnel 経由。Cloudflare は受け取った x-forwarded-for に追記するだけなので
+  // 先頭は送信者が自由に偽装できる。cf-connecting-ip は Cloudflare が付ける実IPなのでこちらを優先する
+  const cfIp = request.headers.get('cf-connecting-ip');
+  // Vercel の前には Cloudflare がいないため、このヘッダーは送信者が偽装できる。Vercel では読まない
+  if (cfIp && !process.env.VERCEL) return cfIp.trim();
+
+  // Vercel は x-forwarded-for を上書きするため、先頭が実クライアントIP
   const forwardedFor = request.headers.get('x-forwarded-for');
   if (forwardedFor) {
     return forwardedFor.split(',')[0].trim();
