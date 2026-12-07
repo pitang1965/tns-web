@@ -63,13 +63,14 @@ export type ClientItineraryInput = Omit<
 // 公開旅程一覧用の型。作成者は匿名ハンドルのみを持ち、本名・メールアドレス・
 // owner.id・sharedWith はクライアントへ送らない（生PIIの漏洩を防ぐ）。
 // 詳細は docs/adr/0003-public-creator-handle.md を参照。
+// 一覧で使わない dayPlans も、payload を軽くするため含めない。
 export type PublicCreator = {
   handle: string;
 };
 
 export type PublicItinerarySummary = Omit<
   ClientItineraryDocument,
-  'owner' | 'sharedWith'
+  'owner' | 'sharedWith' | 'dayPlans'
 > & {
   owner: PublicCreator;
 };

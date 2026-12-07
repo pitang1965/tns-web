@@ -105,7 +105,9 @@ export async function getPublicItineraries(): Promise<
   try {
     await ensureDbConnection();
 
+    // 一覧には日程・行き先を表示しないため、最も大きい dayPlans は取得しない
     const itineraries = await ItineraryModel.find({ isPublic: true })
+      .select('-dayPlans')
       .sort({ updatedAt: -1 })
       .lean<ServerItineraryDocument[]>();
 
@@ -113,8 +115,12 @@ export async function getPublicItineraries(): Promise<
     // 作成者はサーバー側で匿名ハンドルに変換し、owner と sharedWith を除去する。
     return itineraries.map((doc) => {
       const handle = getCreatorHandle(doc.owner?.id);
-      const { owner: _owner, sharedWith: _sharedWith, ...rest } =
-        toClientItinerary(doc);
+      const {
+        owner: _owner,
+        sharedWith: _sharedWith,
+        dayPlans: _dayPlans,
+        ...rest
+      } = toClientItinerary(doc);
       return { ...rest, owner: { handle } };
     });
   } catch (error) {
