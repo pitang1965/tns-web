@@ -5,6 +5,7 @@ import { ClientItineraryInput } from '@/data/schemas/itinerarySchema';
 import { auth0 } from '@/lib/auth0';
 import { canCreateItinerary } from '@/lib/userUtils';
 import { logger } from '@/lib/logger';
+import { clearEmptyLocations } from '@/lib/itineraryInput';
 
 export async function createItineraryAction(data: ClientItineraryInput) {
   try {
@@ -31,20 +32,7 @@ export async function createItineraryAction(data: ClientItineraryInput) {
       startDate: data.startDate
         ? new Date(data.startDate).toISOString()
         : undefined,
-      dayPlans: data.dayPlans.map((day) => ({
-        ...day,
-        activities: day.activities.map((activity) => {
-          // locationが空の場合は削除
-          const newActivity = { ...activity };
-          if (
-            newActivity.place?.location?.latitude === null &&
-            newActivity.place?.location?.longitude === null
-          ) {
-            newActivity.place.location = null;
-          }
-          return newActivity;
-        }),
-      })),
+      dayPlans: clearEmptyLocations(data.dayPlans),
       owner: {
         id: session.user.sub,
         name: session.user.name ?? '',

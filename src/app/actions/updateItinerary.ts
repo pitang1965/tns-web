@@ -4,6 +4,7 @@ import { updateItinerary } from '@/lib/itineraries';
 import { ClientItineraryInput } from '@/data/schemas/itinerarySchema';
 import { auth0 } from '@/lib/auth0';
 import { logger } from '@/lib/logger';
+import { clearEmptyLocations } from '@/lib/itineraryInput';
 
 export async function updateItineraryAction(
   id: string,
@@ -20,34 +21,12 @@ export async function updateItineraryAction(
       throw new Error('ユーザーIDが見つかりません');
     }
 
-    // 所有者情報を更新
     const updatedData = {
       ...data,
       startDate: data.startDate
         ? new Date(data.startDate).toISOString()
         : undefined,
-      dayPlans: data.dayPlans.map((day) => ({
-        ...day,
-        // notesフィールドが存在しない場合は空文字列を設定
-        notes: day.notes !== undefined ? day.notes : '',
-        activities: day.activities.map((activity) => {
-          // locationが空の場合は削除
-          const newActivity = { ...activity };
-          if (
-            newActivity.place?.location?.latitude === null &&
-            newActivity.place?.location?.longitude === null
-          ) {
-            newActivity.place.location = null;
-          }
-          return newActivity;
-        }),
-      })),
-      // 所有者情報を維持
-      owner: data.owner || {
-        id: session.user.sub,
-        name: session.user.name ?? '',
-        email: session.user.email ?? '',
-      },
+      dayPlans: clearEmptyLocations(data.dayPlans),
     };
 
     const updatedItinerary = await updateItinerary(id, updatedData);
