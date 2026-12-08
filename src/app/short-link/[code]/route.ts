@@ -8,6 +8,7 @@ const SHORT_LINK_HOST = 's.nafuda.me';
 
 /**
  * 短縮URL(s.nafuda.me/<code>)専用のリダイレクトハンドラー。
+ * s.nafuda.me/<code> は proxy.ts がここへ rewrite する。
  * メインドメイン(tabi.over40web.club等)では発火させない。
  */
 export async function GET(

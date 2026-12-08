@@ -2,7 +2,17 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { auth0 } from './lib/auth0';
 
+const SHORT_LINK_HOST = 's.nafuda.me';
+
 export async function proxy(request: NextRequest) {
+  // 短縮URL(s.nafuda.me/<code>)は専用ルートへ送る。ルートをトップレベルの
+  // [code] に置くと、メインドメインの1階層の未知URLまで拾って not-found.tsx が出なくなる
+  if (request.headers.get('host') === SHORT_LINK_HOST) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/short-link${url.pathname}`;
+    return NextResponse.rewrite(url);
+  }
+
   // /api/v1/* (モバイルアプリが利用する公開契約) を固定APIキーで保護する。
   //
   // ルート関数内でなくここで検証する理由: /api/v1/spots は Cache-Control:
@@ -64,8 +74,9 @@ export const config = {
      * - public files (images, etc)
      *
      * ただし /api/v1 配下だけはAPIキー検証のためマッチさせる
+     * api/ と末尾スラッシュまで書くのは、api で始まる短縮コード(/apiXyz)も通すため
      */
-    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
     '/api/v1/:path*',
   ],
 };
