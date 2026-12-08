@@ -12,6 +12,7 @@ import {
 } from '@/data/schemas/itinerarySchema';
 import { getCreatorHandle } from '@/lib/creatorHandle';
 import { auth0 } from '@/lib/auth0';
+import { ITINERARY_LIMITS, getItineraryLimit } from '@/lib/userUtils';
 import {
   isOwnedBy,
   normalizeOwnerEmail,
@@ -52,6 +53,9 @@ export function canAccessItinerary(
   return false;
 }
 
+/**
+ * 作成上限を超えた分は、作成後に取り消して例外を投げる
+ */
 export async function createItinerary(
   newItinerary: ClientItineraryInput,
 ): Promise<ClientItineraryDocument> {
@@ -72,6 +76,17 @@ export async function createItinerary(
   };
 
   const doc = await ItineraryModel.create(docToInsert);
+
+  // 事前の件数チェックは同時作成で両方通るため、作成後に全件を数え直す。
+  // 同時に作ると両方取り消されることがあるが、上限は必ず守られる（再試行すれば作れる）
+  const limit = getItineraryLimit(user);
+  if (limit !== ITINERARY_LIMITS.PREMIUM_UNLIMITED) {
+    if ((await ItineraryModel.countDocuments(ownerQuery(user))) > limit) {
+      await ItineraryModel.deleteOne({ _id: doc._id });
+      throw new Error('旅程作成制限に達しています');
+    }
+  }
+
   return toClientItinerary(doc.toObject() as ServerItineraryDocument);
 }
 
