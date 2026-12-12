@@ -67,13 +67,25 @@ const FacilityMap = dynamic(
   },
 );
 
+export type NearbySpot = {
+  _id: string;
+  name: string;
+  type: CampingSpotWithId['type'];
+  distance: number; // メートル
+  pricing: { isFree: boolean; pricePerNight?: number };
+};
+
 type SpotDetailClientProps = {
   spot: CampingSpotWithId;
   fieldReports: PublicFieldReport[];
+  nearbySpots: NearbySpot[];
+  prefecturePath?: string;
 };
 
 export default function SpotDetailClient({
   spot,
+  nearbySpots,
+  prefecturePath,
   fieldReports,
 }: SpotDetailClientProps) {
   const { toast } = useToast();
@@ -171,6 +183,21 @@ export default function SpotDetailClient({
 
       {/* ヘッダー */}
       <div className="space-y-4">
+        <nav className="text-sm text-gray-600 dark:text-gray-400">
+          <Link href="/shachu-haku" className="hover:underline">
+            車中泊マップ
+          </Link>
+          {prefecturePath && (
+            <>
+              {' ＞ '}
+              <Link href={prefecturePath} className="hover:underline">
+                {spot.prefecture}
+              </Link>
+            </>
+          )}
+          {' ＞ '}
+          {spot.name}
+        </nav>
         <div>
           <Link href="/shachu-haku">
             <Button variant="outline" size="sm">
@@ -340,6 +367,37 @@ export default function SpotDetailClient({
         spotType={spot.type}
         reports={fieldReports}
       />
+
+      {nearbySpots.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>近くの車中泊スポット</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-gray-200 dark:divide-gray-700">
+              {nearbySpots.map((nearby) => (
+                <li key={nearby._id} className="py-2">
+                  <Link
+                    href={`/shachu-haku/${nearby._id}`}
+                    className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    {nearby.name}
+                  </Link>
+                  <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">
+                    {CampingSpotTypeLabels[nearby.type]}・
+                    {nearby.pricing.isFree
+                      ? '無料'
+                      : nearby.pricing.pricePerNight
+                        ? `¥${nearby.pricing.pricePerNight}`
+                        : '有料'}
+                    ・約{(nearby.distance / 1000).toFixed(1)}km
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="flex gap-3 flex-wrap">
         <AdLink

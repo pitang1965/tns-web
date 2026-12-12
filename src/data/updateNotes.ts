@@ -30,6 +30,23 @@ export const updateCategoryLabel: Record<UpdateCategory, string> = {
 // 新しい順（先頭が最新）に並べる
 export const updateNotes: UpdateEntry[] = [
   {
+    date: '2026-12-12',
+    items: [
+      {
+        category: 'new',
+        text: '車中泊スポットを都道府県から探せるようになりました。都道府県ごとのページで、その県のスポットを道の駅・RVパークなどの種類別に一覧でき、料金や住所もまとめて確認できます。車中泊マップの「地図表示」「一覧表示」の右にある「都道府県から探す」から開けます。',
+        href: '/shachu-haku/pref',
+        linkLabel: '都道府県から探す',
+      },
+      {
+        category: 'new',
+        text: '車中泊スポットの詳細ページに「近くの車中泊スポット」を追加しました。近い順に5件、種類・料金・おおよその距離とあわせて表示します。満車や車中泊禁止だったときに、次の候補を探すのに便利です。',
+        href: '/shachu-haku',
+        linkLabel: '車中泊マップ',
+      },
+    ],
+  },
+  {
     date: '2026-11-09',
     items: [
       {

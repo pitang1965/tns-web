@@ -15,10 +15,7 @@ Disallow: /api/
 Disallow: /itineraries/new
 Disallow: /itineraries/*/edit
 
-# 静的ファイル・アセットをブロック
-Disallow: /_next/static/
-Disallow: /manifest.json
-Disallow: /favicon.ico
+# /_next/static/ はブロックしない（JS・CSS が読めないと Google がページを描画できない）
 
 # サイトマップの場所
 Sitemap: https://tabi.over40web.club/sitemap.xml

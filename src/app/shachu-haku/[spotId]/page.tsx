@@ -3,8 +3,11 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCampingSpotById } from '../../actions/campingSpots/admin';
 import { getPublicFieldReportsBySpot } from '../../actions/fieldReports';
+import { getNearestCampingSpots } from '../../actions/campingSpots/public';
+import { prefecturePagePath } from '@/lib/prefectureSlugs';
+import { logger } from '@/lib/logger';
 import { CampingSpotTypeLabels } from '@/data/schemas/campingSpot';
-import SpotDetailClient from './SpotDetailClient';
+import SpotDetailClient, { type NearbySpot } from './SpotDetailClient';
 import { CampingSpotJsonLd, BreadcrumbJsonLd } from '@/components/seo/JsonLd';
 
 /**
@@ -163,6 +166,34 @@ export default async function SpotDetailPage({ params }: SpotDetailPageProps) {
   // ログイン中のビューアー固有表示は FieldReportSection がクライアントで取り直す。
   const fieldReports = await getPublicFieldReportsBySpot(spotId);
 
+  // 近くのスポットへのリンク。取れなくても本体の表示は止めない。
+  let nearbySpots: NearbySpot[] = [];
+  try {
+    const nearest: NearbySpot[] = await getNearestCampingSpots(
+      spot.coordinates[1],
+      spot.coordinates[0],
+      6,
+    );
+    // クライアントへ渡す props を必要な項目だけに絞る
+    nearbySpots = nearest
+      .filter((s) => s._id !== spotId)
+      .slice(0, 5)
+      .map(({ _id, name, type, distance, pricing }) => ({
+        _id,
+        name,
+        type,
+        distance,
+        pricing: { isFree: pricing.isFree, pricePerNight: pricing.pricePerNight },
+      }));
+  } catch (error) {
+    logger.error(
+      error instanceof Error ? error : new Error('Error fetching nearby spots'),
+      { spotId },
+    );
+  }
+
+  const prefecturePath = prefecturePagePath(spot.prefecture);
+
   return (
     <>
       <CampingSpotJsonLd
@@ -184,6 +215,14 @@ export default async function SpotDetailPage({ params }: SpotDetailPageProps) {
             name: '車中泊マップ',
             url: 'https://tabi.over40web.club/shachu-haku',
           },
+          ...(prefecturePath
+            ? [
+                {
+                  name: spot.prefecture,
+                  url: `https://tabi.over40web.club${prefecturePath}`,
+                },
+              ]
+            : []),
           {
             name: spot.name,
             url: `https://tabi.over40web.club/shachu-haku/${spotId}`,
@@ -191,7 +230,12 @@ export default async function SpotDetailPage({ params }: SpotDetailPageProps) {
         ]}
       />
       <Suspense fallback={null}>
-        <SpotDetailClient spot={spot} fieldReports={fieldReports} />
+        <SpotDetailClient
+          spot={spot}
+          fieldReports={fieldReports}
+          nearbySpots={nearbySpots}
+          prefecturePath={prefecturePath}
+        />
       </Suspense>
     </>
   );

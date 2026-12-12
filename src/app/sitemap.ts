@@ -4,6 +4,7 @@ import ItineraryModel from '@/lib/models/Itinerary';
 import { ensureDbConnection } from '@/lib/database';
 import { logger } from '@/lib/logger';
 import { latestUpdateDate } from '@/data/updateNotes';
+import { PREFECTURE_SLUGS } from '@/lib/prefectureSlugs';
 
 const BASE_URL = 'https://tabi.over40web.club';
 
@@ -27,6 +28,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.9,
+    },
+    {
+      url: `${BASE_URL}/shachu-haku/pref`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
+      priority: 0.8,
     },
     {
       url: `${BASE_URL}/shachu-haku/shindan`,
@@ -76,9 +83,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     await ensureDbConnection();
 
     const [campingSpots, publicItineraries] = await Promise.all([
-      CampingSpot.find({}, { _id: 1, updatedAt: 1 })
+      CampingSpot.find({}, { _id: 1, updatedAt: 1, prefecture: 1 })
         .sort({ updatedAt: -1 })
-        .lean<{ _id: unknown; updatedAt?: Date }[]>(),
+        .lean<{ _id: unknown; updatedAt?: Date; prefecture: string }[]>(),
       ItineraryModel.find({ isPublic: true }, { _id: 1, updatedAt: 1 })
         .sort({ updatedAt: -1 })
         .lean<{ _id: unknown; updatedAt?: Date }[]>(),
@@ -93,6 +100,33 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     );
 
+    // 県ページは0件だと404になるので、スポットのある県だけ載せる。
+    // updatedAt 降順なので、県ごとに最初に出てきたものがその県の最終更新日時。
+    const prefectureLastModified = new Map<string, Date>();
+    for (const spot of campingSpots) {
+      if (!prefectureLastModified.has(spot.prefecture)) {
+        prefectureLastModified.set(
+          spot.prefecture,
+          new Date(spot.updatedAt || Date.now()),
+        );
+      }
+    }
+    const prefecturePages: MetadataRoute.Sitemap = [
+      ...prefectureLastModified,
+    ].flatMap(([prefecture, lastModified]) => {
+      const slug = PREFECTURE_SLUGS[prefecture];
+      return slug
+        ? [
+            {
+              url: `${BASE_URL}/shachu-haku/pref/${slug}`,
+              lastModified,
+              changeFrequency: 'weekly' as const,
+              priority: 0.8,
+            },
+          ]
+        : [];
+    });
+
     const itineraryPages: MetadataRoute.Sitemap = publicItineraries.map(
       (itinerary) => ({
         url: `${BASE_URL}/itineraries/${itinerary._id}`,
@@ -102,7 +136,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     );
 
-    return [...staticPages, ...campingSpotPages, ...itineraryPages];
+    return [
+      ...staticPages,
+      ...prefecturePages,
+      ...campingSpotPages,
+      ...itineraryPages,
+    ];
   } catch (error) {
     logger.error(
       error instanceof Error ? error : new Error('Error generating sitemap'),

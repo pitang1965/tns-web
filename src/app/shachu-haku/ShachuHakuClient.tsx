@@ -37,6 +37,7 @@ import {
   Smartphone,
   Sparkles,
   Link2,
+  List,
 } from 'lucide-react';
 import {
   getPublicCampingSpotsByBounds,
@@ -577,6 +578,18 @@ export default function ShachuHakuClient() {
             className="rounded-b-none cursor-pointer"
           >
             一覧表示
+          </Button>
+          {/* タブではなく別ページへの移動なので、見た目をリンクにして右端へ寄せる */}
+          <Button
+            asChild
+            variant="link"
+            size="sm"
+            className="ml-auto self-center whitespace-nowrap"
+          >
+            <Link href="/shachu-haku/pref">
+              <List className="w-4 h-4" />
+              都道府県から探す
+            </Link>
           </Button>
         </div>
 

@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import ShachuHakuClient from './ShachuHakuClient';
 import { serializeSpotTypes, spotTypesToLabel } from '@/lib/spotTypeFilter';
 import { CampingMapJsonLd, BreadcrumbJsonLd } from '@/components/seo/JsonLd';
@@ -108,6 +109,15 @@ export default function ShachuHakuPage() {
       <Suspense fallback={<div className="container mx-auto p-4">読み込み中...</div>}>
         <ShachuHakuClient />
       </Suspense>
+      {/* 地図本体はクライアント描画なので、検索エンジンが辿れるリンクをサーバー側で出す */}
+      <nav className="container mx-auto px-4 pb-6">
+        <Link
+          href="/shachu-haku/pref"
+          className="text-blue-600 dark:text-blue-400 hover:underline"
+        >
+          都道府県から車中泊スポットを探す
+        </Link>
+      </nav>
     </>
   );
 }
