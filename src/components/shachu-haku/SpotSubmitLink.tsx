@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { capture } from '@/lib/analytics';
 
 /** スポット投稿フォームへの導線がどこから押されたか。入口ごとの効きを比べるために使う */
-export type SpotSubmitSource = 'list' | 'landing' | 'contact';
+export type SpotSubmitSource = 'list' | 'landing' | 'contact' | 'pref';
 
 type SpotSubmitLinkProps = {
   source: SpotSubmitSource;

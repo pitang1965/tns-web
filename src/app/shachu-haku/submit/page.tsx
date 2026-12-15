@@ -40,8 +40,7 @@ export default function CampingSpotSubmitPage() {
             車中泊スポット情報の投稿
           </h1>
           <p className="text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
-            あなたが知っている車中泊に適した場所を教えてください。
-            投稿された情報は管理者が確認後に公開され、多くの旅行者の参考になります。
+            まだ載っていない車中泊場所を教えてください。管理者が確認してから公開します。
           </p>
         </div>
 

@@ -32,7 +32,6 @@ import { capture } from '@/lib/analytics';
 import {
   MapPin,
   Info,
-  Plus,
   Share2,
   Smartphone,
   Sparkles,
@@ -52,7 +51,7 @@ import { useAdminStatus } from '@/hooks/useAdminStatus';
 import { serializeSpotTypes, spotTypesToLabel } from '@/lib/spotTypeFilter';
 import { CampingSpotWithId } from '@/data/schemas/campingSpot';
 import ShachuHakuFilters from '@/components/shachu-haku/ShachuHakuFilters';
-import { SpotSubmitLink } from '@/components/shachu-haku/SpotSubmitLink';
+import { SpotSubmitPrompt } from '@/components/shachu-haku/SpotSubmitPrompt';
 import { ShachuHakuSpotsList } from '@/components/shachu-haku/ShachuHakuSpotsList';
 import { SpotPopup } from '@/components/shachu-haku/SpotPopup';
 import { AdLink } from '@/components/shachu-haku/AdLink';
@@ -736,31 +735,7 @@ export default function ShachuHakuClient() {
       </div>
 
       {/* スポット投稿促進・アクションセクション */}
-      <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-700">
-        <CardContent className="pt-6 pb-6">
-          <div className="text-center space-y-3">
-            <div className="flex justify-center">
-              <div className="p-3 bg-blue-100 dark:bg-blue-800/50 rounded-full">
-                <Plus className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-              </div>
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-blue-900 dark:text-blue-100 mb-2">
-                あなたの車中泊スポットを教えてください
-              </h2>
-              <p className="text-sm text-blue-700 dark:text-blue-300 mb-4">
-                車旅のしおりに掲載されていないあなたの好きな車中泊場所を教えてください。
-              </p>
-            </div>
-            <SpotSubmitLink source="list">
-              <Button className="bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
-                <Plus className="w-4 h-4" />
-                スポット投稿
-              </Button>
-            </SpotSubmitLink>
-          </div>
-        </CardContent>
-      </Card>
+      <SpotSubmitPrompt source="list" />
     </div>
   );
 }

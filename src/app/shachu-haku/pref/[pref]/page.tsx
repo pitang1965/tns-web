@@ -10,6 +10,7 @@ import {
 } from '@/data/schemas/campingSpot';
 import { prefectureFromSlug } from '@/lib/prefectureSlugs';
 import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
+import { SpotSubmitPrompt } from '@/components/shachu-haku/SpotSubmitPrompt';
 
 // 1日1回の再生成で十分（スポット追加は月数件）。保存時の即時更新はしない。
 export const revalidate = 86400;
@@ -183,6 +184,8 @@ export default async function PrefecturePage({ params }: PageProps) {
           </ul>
         </section>
       ))}
+
+      <SpotSubmitPrompt source="pref" prefecture={prefecture} />
     </div>
   );
 }
