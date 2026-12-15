@@ -1,21 +1,23 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useUser } from '@auth0/nextjs-auth0/client';
-import { NotebookPen, PenLine } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { NotebookPen } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAdminStatus } from '@/hooks/useAdminStatus';
 import { capture } from '@/lib/analytics';
 import { getFieldReportsBySpot } from '@/app/actions/fieldReports';
-import { FieldReportDialog } from './FieldReportDialog';
+import {
+  FIELD_REPORT_RETURN_PARAM,
+  FIELD_REPORT_SUBMIT_PARAM,
+  FieldReportDialog,
+  type FieldReportAuthState,
+  type FieldReportSource,
+} from './FieldReportDialog';
 import { FieldReportItem } from './FieldReportItem';
+import { FieldReportVisitedQuestion } from './FieldReportVisitedQuestion';
 import type { PublicFieldReport } from '@/data/schemas/fieldReport';
-
-/** ログイン後に「報告を書く」へ復帰させるための目印。復帰時に一度だけ使って消す */
-export const FIELD_REPORT_RETURN_PARAM = 'report';
 
 type FieldReportSectionProps = {
   spotId: string;
@@ -24,19 +26,15 @@ type FieldReportSectionProps = {
   reports: PublicFieldReport[];
 };
 
-/** 投稿できるかどうかの状態。計測の内訳（どこで落ちているか）の軸になる */
-type AuthState = 'anonymous' | 'unverified' | 'verified';
-
 /**
  * 現地報告の一覧と投稿導線。
  *
- * 初版は詳細ページにのみ置く。地図・一覧への展開は、1年以内の報告があるスポットが
+ * 報告の一覧は詳細ページにのみ置く。地図・一覧への展開は、1年以内の報告があるスポットが
  * 100件を超えてから（CampingSpot への抜粋の非正規化とセットで行う）。
  *
- * セクションの「位置」は意図的に据え置いている。到達率（camping_spot_viewed →
- * field_report_prompt_viewed）を先に測らないと、投稿が少ない原因が「最下部まで
- * 来られていない」のか「見たうえで書かれていない」のか区別できず、打ち手が正反対に
- * なるため。位置を動かすのは到達率のベースラインが取れてから。
+ * 投稿の入口は「ここに行ったことはありますか？」の1タップ。表示した人の大半は
+ * これから行く場所を選んでいる人で、報告するものを持っていない。行った人だけに頼み、
+ * 「はい」の数で本当の分母を測る。「はい」→ 回答シート → 送信時にログイン。
  */
 export function FieldReportSection({
   spotId,
@@ -49,13 +47,14 @@ export function FieldReportSection({
   const pathname = usePathname();
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [source, setSource] = useState<FieldReportSource>('detail');
+  const [autoSubmit, setAutoSubmit] = useState(false);
   const sectionRef = useRef<HTMLDivElement>(null);
   const hasCapturedViewRef = useRef(false);
   const hasHandledReturnRef = useRef(false);
 
   const isLoggedIn = !!user;
   const needsEmailVerification = isLoggedIn && !user?.email_verified;
-  const canPost = isLoggedIn && !needsEmailVerification;
 
   // props の reports は ISR ページが匿名ビューで取得したもので、
   // isOwn / isFlagged / 管理者項目が入っていない。ログイン中だけ
@@ -99,7 +98,7 @@ export function FieldReportSection({
   // （Auth0 のログアウトはフルリダイレクトなので実際は再マウントされる）
   const displayReports = isLoggedIn && viewerReports ? viewerReports : reports;
 
-  const authState: AuthState = !isLoggedIn
+  const authState: FieldReportAuthState = !isLoggedIn
     ? 'anonymous'
     : needsEmailVerification
       ? 'unverified'
@@ -112,6 +111,7 @@ export function FieldReportSection({
     () => ({
       spot_id: spotId,
       spot_type: spotType,
+      source: 'detail' as const,
       auth_state: authState,
       // 1件目を書かせるのと2件目以降を書かせるのは別の難易度なので必ず分けて記録する
       has_reports: displayReports.length > 0,
@@ -145,15 +145,17 @@ export function FieldReportSection({
     return () => observer.disconnect();
   }, [isAnalyticsReady, analyticsProps]);
 
-  // ログインから復帰したときは、投稿ダイアログまで連れ戻す。
-  // これがないと、認証を通した直後にページ先頭へ着地し、最下部まで
-  // 自力でスクロールし直さないと書けない（＝意思表示した人を取りこぼす）。
+  // ログインからの復帰時、または地図パネルの「はい」から来たときは、回答シートまで連れて行く。
+  // これがないと、ページ先頭へ着地し、最下部まで自力でスクロールし直さないと書けない。
+  // 未ログイン・未認証でも開く（送信時にログインを求める）。
   useEffect(() => {
     if (!isAnalyticsReady || hasHandledReturnRef.current) return;
     if (typeof window === 'undefined') return;
 
     const params = new URLSearchParams(window.location.search);
-    if (params.get(FIELD_REPORT_RETURN_PARAM) !== '1') return;
+    const returnParam = params.get(FIELD_REPORT_RETURN_PARAM);
+    if (!returnParam) return;
+    const shouldAutoSubmit = params.get(FIELD_REPORT_SUBMIT_PARAM) === '1';
 
     hasHandledReturnRef.current = true;
 
@@ -161,66 +163,22 @@ export function FieldReportSection({
     // 別の人の画面で勝手にダイアログが開かないようにするため。
     router.replace(pathname, { scroll: false });
 
-    // メール未認証のまま戻ってきた場合は開けない（セクションまでは案内する）
-    if (!canPost) {
-      sectionRef.current?.scrollIntoView({ block: 'start' });
-      return;
-    }
-
     sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     // 開くのは次のフレーム。effect 内で同期的に state を変えると連鎖レンダリングになる。
-    const frame = requestAnimationFrame(() => setDialogOpen(true));
-    return () => cancelAnimationFrame(frame);
-  }, [isAnalyticsReady, canPost, pathname, router]);
+    // cleanup で取り消さないこと: 上の ref で「処理済み」にしているため、Strict Mode の
+    // 実行→取り消し→再実行や依存値の変化で取り消すと、二度と開かなくなる。
+    requestAnimationFrame(() => {
+      setSource(returnParam === 'panel' ? 'panel' : 'detail');
+      setAutoSubmit(shouldAutoSubmit);
+      setDialogOpen(true);
+    });
+  }, [isAnalyticsReady, pathname, router]);
 
-  const handleCtaClick = () => {
-    capture('field_report_cta_clicked', analyticsProps);
-  };
-
-  const renderAction = () => {
-    if (isLoading) return null;
-
-    if (!isLoggedIn) {
-      const returnTo = `${pathname}?${FIELD_REPORT_RETURN_PARAM}=1`;
-      return (
-        <Link
-          href={`/auth/login?returnTo=${encodeURIComponent(returnTo)}`}
-          className="shrink-0"
-          onClick={handleCtaClick}
-        >
-          <Button variant="outline" size="sm" className="cursor-pointer">
-            <PenLine className="w-4 h-4 mr-1" />
-            ログインして報告を書く
-          </Button>
-        </Link>
-      );
-    }
-
-    if (needsEmailVerification) {
-      return (
-        <Link href="/account" className="shrink-0" onClick={handleCtaClick}>
-          <Button variant="outline" size="sm" className="cursor-pointer">
-            メール認証をして報告を書く
-          </Button>
-        </Link>
-      );
-    }
-
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          handleCtaClick();
-          setDialogOpen(true);
-        }}
-        className="cursor-pointer shrink-0"
-      >
-        <PenLine className="w-4 h-4 mr-1" />
-        報告を書く
-      </Button>
-    );
+  const handleVisitedYes = () => {
+    setSource('detail');
+    setAutoSubmit(false);
+    setDialogOpen(true);
   };
 
   return (
@@ -236,18 +194,21 @@ export function FieldReportSection({
               実際に訪れた方が見聞きしたことです。掲載情報より新しい場合があります。
             </p>
           </div>
-          {renderAction()}
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="space-y-4">
+        <FieldReportVisitedQuestion
+          className="rounded-lg border bg-muted/40 p-3"
+          eventProps={analyticsProps}
+          onYes={handleVisitedYes}
+          disabled={isLoading}
+        />
+
         {displayReports.length === 0 ? (
-          <div className="text-center py-8 space-y-2">
-            <p className="text-sm font-medium">まだ報告がありません。</p>
-            <p className="text-sm text-muted-foreground">
-              最初の1件を書きませんか？
-            </p>
-          </div>
+          <p className="text-center py-4 text-sm text-muted-foreground">
+            まだ報告がありません。
+          </p>
         ) : (
           <ul className="space-y-3">
             {displayReports.map((report) => (
@@ -263,15 +224,18 @@ export function FieldReportSection({
         )}
       </CardContent>
 
-      {canPost && (
+      {!isLoading && (
         <FieldReportDialog
           spotId={spotId}
           spotName={spotName}
           spotType={spotType}
+          authState={authState}
+          source={source}
           hadReportsBefore={displayReports.length > 0}
           reportCountBefore={displayReports.length}
           isAdmin={isAdmin}
           open={dialogOpen}
+          autoSubmit={autoSubmit}
           onOpenChange={setDialogOpen}
           onMutated={handleMutated}
         />

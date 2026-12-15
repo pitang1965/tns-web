@@ -1,4 +1,8 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
+import {
+  optionValues,
+  type FieldReportAnswers,
+} from '@/data/schemas/fieldReport';
 
 /**
  * 現地報告（Field Report）。
@@ -24,6 +28,9 @@ export interface IFieldReport extends Document {
   authorSub: string;
   /** 'YYYY-MM'。文字列比較がそのまま日付比較になるため並び替えキーにも使う */
   visitedYearMonth: string;
+  /** 決まった問いへの回答。未回答の問いはキーを持たない */
+  answers?: FieldReportAnswers;
+  /** 任意。回答だけの報告では空文字 */
   body: string;
   /** 管理者が非表示にした報告。投稿者本人からも見えなくなる（ADR-0011） */
   isHidden: boolean;
@@ -68,9 +75,17 @@ const fieldReportSchema = new Schema<IFieldReport>(
       required: true,
       match: /^\d{4}-(0[1-9]|1[0-2])$/,
     },
+    // 値の検証は zod（fieldReportAnswersSchema）で済ませてから保存する
+    answers: {
+      overnight: { type: String, enum: optionValues('overnight') },
+      quiet: { type: String, enum: optionValues('quiet') },
+      toilet: { type: String, enum: optionValues('toilet') },
+      price: { type: String, enum: optionValues('price') },
+    },
+    // 回答だけの報告を認めるため必須にしない（「回答か本文のどちらか」は zod で見る）
     body: {
       type: String,
-      required: true,
+      default: '',
       trim: true,
       maxlength: 300,
     },

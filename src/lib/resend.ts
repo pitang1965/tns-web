@@ -1,5 +1,9 @@
 import { getPrimaryAppBaseUrl } from '@/lib/appBaseUrl';
 import { logger } from '@/lib/logger';
+import {
+  formatAnswers,
+  type FieldReportAnswers,
+} from '@/data/schemas/fieldReport';
 
 // ユーザー入力をメールHTMLに埋め込む前のエスケープ。
 // 未エスケープだと管理者宛メールに任意のHTML(偽リンク等)を注入できてしまう
@@ -425,6 +429,66 @@ ${data.body}
     return this.sendEmail({
       to: data.adminEmail,
       subject: `【現地報告の通報】${data.spotName}`,
+      text: emailText,
+      html: emailHtml,
+    });
+  }
+
+  // 新しい現地報告を管理者へ知らせる（全件）。掲載データとの食い違いの判定はせず、
+  // 回答そのものが食い違いを示すもの（禁止表示あり・料金が違った）だけ件名に出す。
+  // 投稿者の識別子(Auth0 sub)はメールに含めない(ADR-0011)。
+  async sendFieldReportCreated(data: {
+    adminEmail: string;
+    spotId: string;
+    spotName: string;
+    reportId: string;
+    visitedYearMonth: string;
+    answers: FieldReportAnswers;
+    body: string;
+  }): Promise<ResendResponse> {
+    const spotUrl = `${getPrimaryAppBaseUrl()}/shachu-haku/${data.spotId}`;
+    const answerLines = formatAnswers(data.answers);
+    const tags = [
+      data.answers.overnight === 'prohibited' && '禁止表示あり',
+      data.answers.price === 'different' && '料金が違う',
+    ].filter(Boolean);
+    const subjectTag = tags.length > 0 ? `・${tags.join('・')}` : '';
+    const body = data.body || '(なし)';
+    const answersText = answerLines.length > 0 ? answerLines.join(' / ') : '(なし)';
+
+    const emailHtml = `
+      <h2>現地報告が投稿されました</h2>
+      <p><strong>スポット:</strong> ${escapeHtml(data.spotName)}</p>
+      <p><strong>訪問年月:</strong> ${escapeHtml(data.visitedYearMonth)}</p>
+      <p><strong>回答:</strong> ${escapeHtml(answersText)}</p>
+      <p><strong>ひとこと:</strong></p>
+      <blockquote>${escapeHtml(body)}</blockquote>
+      <p><strong>報告ID:</strong> ${escapeHtml(data.reportId)}</p>
+      <p><a href="${escapeHtml(spotUrl)}">スポット詳細ページを開く</a></p>
+      <hr>
+      <p><small>このメールは車旅のしおりの現地報告機能から自動送信されました。</small></p>
+    `;
+
+    const emailText = `
+現地報告が投稿されました
+
+スポット: ${data.spotName}
+訪問年月: ${data.visitedYearMonth}
+回答: ${answersText}
+
+ひとこと:
+${body}
+
+報告ID: ${data.reportId}
+スポット詳細: ${spotUrl}
+
+---
+このメールは車旅のしおりの現地報告機能から自動送信されました。
+    `;
+
+    return this.sendEmail({
+      to: data.adminEmail,
+      subject: `【現地報告${subjectTag}】${data.spotName}`,
       text: emailText,
       html: emailHtml,
     });

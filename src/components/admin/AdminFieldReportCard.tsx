@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldReportAnswerBadges } from '@/components/shachu-haku/FieldReportItem';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, ExternalLink, Pencil } from 'lucide-react';
@@ -89,9 +90,12 @@ export function AdminFieldReportCard({
         </p>
       )}
 
-      <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">
-        {report.body}
-      </p>
+      <FieldReportAnswerBadges answers={report.answers} />
+      {report.body && (
+        <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">
+          {report.body}
+        </p>
+      )}
 
       {report.flagReasons.length > 0 && (
         <div className="mt-2 rounded bg-muted p-2">

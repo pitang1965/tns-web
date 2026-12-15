@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import mongoose from 'mongoose';
 import type { User } from '@auth0/nextjs-auth0/types';
 import { auth0 } from '@/lib/auth0';
@@ -18,6 +19,7 @@ import {
   type AdminFieldReport,
   type AdminFieldReportFilter,
   type FieldReportActionResult,
+  type FieldReportAnswers,
   type FieldReportInput,
   type PublicFieldReport,
 } from '@/data/schemas/fieldReport';
@@ -70,7 +72,8 @@ function toPublicFieldReport(
   const base: PublicFieldReport = {
     id: String(report._id),
     visitedYearMonth: report.visitedYearMonth,
-    body: report.body,
+    answers: report.answers ?? {},
+    body: report.body ?? '',
     handle: getCreatorHandle(report.authorSub),
     isOwn: viewerSub !== null && report.authorSub === viewerSub,
     isFlagged:
@@ -155,7 +158,7 @@ export async function createFieldReport(
     };
   }
 
-  const { spotId, visitedYearMonth, body } = parsed.data;
+  const { spotId, visitedYearMonth, answers, body } = parsed.data;
 
   if (!mongoose.Types.ObjectId.isValid(spotId)) {
     return { success: false, error: 'スポットが見つかりません' };
@@ -164,8 +167,10 @@ export async function createFieldReport(
   try {
     await ensureDbConnection();
 
-    const spotExists = await CampingSpot.exists({ _id: spotId });
-    if (!spotExists) {
+    const spot = await CampingSpot.findById(spotId)
+      .select('name')
+      .lean<{ name?: string } | null>();
+    if (!spot) {
       return { success: false, error: 'スポットが見つかりません' };
     }
 
@@ -198,12 +203,26 @@ export async function createFieldReport(
       return { success: false, error: DUPLICATE_ERROR_MESSAGE };
     }
 
-    await FieldReport.create({
+    const created = await FieldReport.create({
       spotId,
       authorSub: eligibility.sub,
       visitedYearMonth,
+      answers,
       body,
     });
+
+    // 応答を返してから送る。fetch にタイムアウトがなく、Resend が遅いと
+    // 保存済みなのにスピナーが回り続け、押し直すと重複エラーになるため。
+    after(() =>
+      notifyAdminOfNewReport(
+        String(created._id),
+        spotId,
+        spot.name ?? '(不明なスポット)',
+        visitedYearMonth,
+        answers,
+        body,
+      ),
+    );
 
     revalidatePath(`/shachu-haku/${spotId}`);
     return { success: true };
@@ -318,7 +337,14 @@ export async function flagFieldReport(input: {
       return { success: true };
     }
 
-    await notifyAdminOfFlag(updated, reason);
+    // 新規報告の通知と同じ理由で、応答を返してから送る
+    after(() =>
+      notifyAdminOfFlag(updated, reason).catch((error) =>
+        logger.error(
+          error instanceof Error ? error : new Error('[現地報告] 通報通知の例外'),
+        ),
+      ),
+    );
 
     revalidatePath(`/shachu-haku/${String(updated.spotId)}`);
     return { success: true };
@@ -353,13 +379,53 @@ async function notifyAdminOfFlag(
     spotName: spot?.name ?? '(不明なスポット)',
     reportId: String(report._id),
     visitedYearMonth: report.visitedYearMonth,
-    body: report.body,
+    body: report.body ?? '',
     flagCount: report.flags.length,
     reason,
   });
 
   if (!result.success) {
     logger.error(new Error(`[現地報告] 通報通知の送信に失敗: ${result.error}`));
+  }
+}
+
+/**
+ * 新しい報告をすべて管理者へ知らせる（管理者は報告を読んで掲載データを見直すため）。
+ * 自動での非表示・警告はしない。通知の失敗で投稿自体は失敗させない。
+ */
+async function notifyAdminOfNewReport(
+  reportId: string,
+  spotId: string,
+  spotName: string,
+  visitedYearMonth: string,
+  answers: FieldReportAnswers,
+  body: string,
+): Promise<void> {
+  const adminEmail = process.env.ADMIN_EMAIL;
+  if (!adminEmail) {
+    logger.warn('[現地報告] ADMIN_EMAIL 未設定のため新規報告を通知できません');
+    return;
+  }
+
+  try {
+    const result = await resend.sendFieldReportCreated({
+      adminEmail,
+      spotId,
+      spotName,
+      reportId,
+      visitedYearMonth,
+      answers,
+      body,
+    });
+    if (!result.success) {
+      logger.error(
+        new Error(`[現地報告] 新規報告通知の送信に失敗: ${result.error}`),
+      );
+    }
+  } catch (error) {
+    logger.error(
+      error instanceof Error ? error : new Error('[現地報告] 新規報告通知の例外'),
+    );
   }
 }
 
@@ -373,7 +439,8 @@ function toAdminFieldReport(
     spotId: String(report.spotId),
     spotName,
     visitedYearMonth: report.visitedYearMonth,
-    body: report.body,
+    answers: report.answers ?? {},
+    body: report.body ?? '',
     handle: getCreatorHandle(report.authorSub),
     isHidden: !!report.isHidden,
     flagCount: report.flags.length,

@@ -54,6 +54,7 @@ import ShachuHakuFilters from '@/components/shachu-haku/ShachuHakuFilters';
 import { SpotSubmitPrompt } from '@/components/shachu-haku/SpotSubmitPrompt';
 import { ShachuHakuSpotsList } from '@/components/shachu-haku/ShachuHakuSpotsList';
 import { SpotPopup } from '@/components/shachu-haku/SpotPopup';
+import { FieldReportPanelPrompt } from '@/components/shachu-haku/FieldReportPanelPrompt';
 import { AdLink } from '@/components/shachu-haku/AdLink';
 
 const ANDROID_APP_STORE_URL =
@@ -471,6 +472,13 @@ export default function ShachuHakuClient() {
           >
             もっと見る
           </Button>
+        }
+        footer={
+          <FieldReportPanelPrompt
+            key={selectedSpot._id}
+            spotId={selectedSpot._id}
+            spotType={selectedSpot.type}
+          />
         }
         className={isLandscape ? 'h-full' : 'max-h-[60vh]'}
       />

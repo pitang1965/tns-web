@@ -24,9 +24,30 @@ import {
 } from '@/app/actions/fieldReports';
 import {
   FIELD_REPORT_FLAG_REASON_MAX,
+  formatAnswers,
   formatYearMonth,
+  type FieldReportAnswers,
   type PublicFieldReport,
 } from '@/data/schemas/fieldReport';
+
+/** 回答を1件ずつのバッジで並べる。集計はしない（CONTEXT.md「現地報告」） */
+export function FieldReportAnswerBadges({
+  answers,
+}: {
+  answers: FieldReportAnswers | undefined;
+}) {
+  const labels = formatAnswers(answers);
+  if (labels.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5 mb-2">
+      {labels.map((label) => (
+        <Badge key={label} variant="outline" className="text-xs font-normal">
+          {label}
+        </Badge>
+      ))}
+    </div>
+  );
+}
 
 type FieldReportItemProps = {
   report: PublicFieldReport;
@@ -146,9 +167,12 @@ export function FieldReportItem({
         )}
       </div>
 
-      <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">
-        {report.body}
-      </p>
+      <FieldReportAnswerBadges answers={report.answers} />
+      {report.body && (
+        <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">
+          {report.body}
+        </p>
+      )}
 
       <div className="mt-3 flex items-center justify-between gap-2 flex-wrap">
         <span className="text-xs text-muted-foreground">— {report.handle}</span>

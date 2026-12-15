@@ -23,6 +23,8 @@ type SpotPopupProps = {
   spot: CampingSpotWithId;
   onClose: () => void;
   actionButton: React.ReactNode;
+  /** 本文の下に置く追加要素（一覧ページの「ここに行ったことはありますか？」） */
+  footer?: React.ReactNode;
   className?: string;
 };
 
@@ -30,6 +32,7 @@ export function SpotPopup({
   spot,
   onClose,
   actionButton,
+  footer,
   className = '',
 }: SpotPopupProps) {
   return (
@@ -167,6 +170,7 @@ export function SpotPopup({
           )}
         </div>
       </div>
+      {footer}
     </div>
   );
 }

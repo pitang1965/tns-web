@@ -100,10 +100,10 @@ export const visitedYearMonthSchema = z
     message: '訪問年月に未来は指定できません',
   });
 
+/** 本文は任意（回答だけの報告を認める）。空文字は「本文なし」 */
 export const fieldReportBodySchema = z
   .string()
   .trim()
-  .min(1, '報告の内容を入力してください')
   .max(
     FIELD_REPORT_BODY_MAX,
     `報告は${FIELD_REPORT_BODY_MAX}文字以内で入力してください`,
@@ -112,13 +112,100 @@ export const fieldReportBodySchema = z
     message: 'URLは投稿できません。URLを除いてご記入ください',
   });
 
-export const fieldReportInputSchema = z.object({
-  spotId: z.string().min(1, 'スポットが指定されていません'),
-  visitedYearMonth: visitedYearMonthSchema,
-  body: fieldReportBodySchema,
-});
+/**
+ * 決まった問いと選択肢。回答は「その人がその月に見た事実」として1件ずつ並べ、
+ * 集計して点数にはしない（CONTEXT.md「現地報告」）。
+ * 未回答はキー自体を持たない（「わからない」とは区別する）。
+ */
+export const FIELD_REPORT_QUESTIONS = [
+  {
+    key: 'overnight',
+    question: '車中泊できましたか？',
+    short: '車中泊',
+    options: [
+      { value: 'ok', label: 'できた' },
+      { value: 'prohibited', label: '禁止表示あり' },
+      { value: 'unknown', label: 'わからない' },
+    ],
+  },
+  {
+    key: 'quiet',
+    question: '夜は静かでしたか？',
+    short: '夜',
+    options: [
+      { value: 'quiet', label: '静か' },
+      { value: 'somewhat_noisy', label: 'ややうるさい' },
+      { value: 'noisy', label: 'うるさい' },
+    ],
+  },
+  {
+    key: 'toilet',
+    question: 'トイレは使えましたか？',
+    short: 'トイレ',
+    options: [
+      { value: 'usable', label: '使えた' },
+      { value: 'unusable', label: '使えなかった' },
+      { value: 'none', label: 'なかった' },
+    ],
+  },
+  {
+    key: 'price',
+    question: '料金は掲載どおりでしたか？',
+    short: '料金',
+    options: [
+      { value: 'as_listed', label: '掲載どおり' },
+      { value: 'different', label: '違った' },
+    ],
+  },
+] as const;
 
-export type FieldReportInput = z.infer<typeof fieldReportInputSchema>;
+/** 問いの選択肢の値の一覧。保存の形（Mongoose の enum）はここから作る */
+export function optionValues(key: (typeof FIELD_REPORT_QUESTIONS)[number]['key']): string[] {
+  const q = FIELD_REPORT_QUESTIONS.find((question) => question.key === key);
+  return q ? q.options.map((option) => option.value) : [];
+}
+
+// 型の都合で値を手書きしている。FIELD_REPORT_QUESTIONS と一致することはテストで保証する。
+export const fieldReportAnswersSchema = z
+  .object({
+    overnight: z.enum(['ok', 'prohibited', 'unknown']),
+    quiet: z.enum(['quiet', 'somewhat_noisy', 'noisy']),
+    toilet: z.enum(['usable', 'unusable', 'none']),
+    price: z.enum(['as_listed', 'different']),
+  })
+  .partial();
+
+export type FieldReportAnswers = z.infer<typeof fieldReportAnswersSchema>;
+export type FieldReportQuestionKey = keyof FieldReportAnswers;
+
+export function countAnswers(answers: FieldReportAnswers | undefined): number {
+  return Object.values(answers ?? {}).filter(Boolean).length;
+}
+
+/** 回答を「車中泊: できた」の形の表示用ラベル列にする（問いの順を保つ） */
+export function formatAnswers(
+  answers: FieldReportAnswers | undefined,
+): string[] {
+  if (!answers) return [];
+  return FIELD_REPORT_QUESTIONS.flatMap((q) => {
+    const value = answers[q.key];
+    const option = q.options.find((o) => o.value === value);
+    return option ? [`${q.short}: ${option.label}`] : [];
+  });
+}
+
+export const fieldReportInputSchema = z
+  .object({
+    spotId: z.string().min(1, 'スポットが指定されていません'),
+    visitedYearMonth: visitedYearMonthSchema,
+    answers: fieldReportAnswersSchema.default({}),
+    body: fieldReportBodySchema.default(''),
+  })
+  .refine((v) => v.body.length > 0 || countAnswers(v.answers) > 0, {
+    message: '問いに1つ以上答えるか、ひとことを書いてください',
+  });
+
+export type FieldReportInput = z.input<typeof fieldReportInputSchema>;
 
 /** 通報の理由（任意入力） */
 export const FIELD_REPORT_FLAG_REASON_MAX = 200;
@@ -138,6 +225,7 @@ export const fieldReportFlagSchema = z.object({
 export type PublicFieldReport = {
   id: string;
   visitedYearMonth: string;
+  answers: FieldReportAnswers;
   body: string;
   handle: string;
   /** 閲覧者本人の投稿か（削除ボタンの表示判定に使う） */
@@ -164,6 +252,7 @@ export type AdminFieldReport = {
   /** スポット横断の一覧でのみ埋める */
   spotName?: string;
   visitedYearMonth: string;
+  answers: FieldReportAnswers;
   body: string;
   handle: string;
   isHidden: boolean;
