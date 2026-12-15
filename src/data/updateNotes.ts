@@ -30,6 +30,23 @@ export const updateCategoryLabel: Record<UpdateCategory, string> = {
 // 新しい順（先頭が最新）に並べる
 export const updateNotes: UpdateEntry[] = [
   {
+    date: '2026-12-15',
+    items: [
+      {
+        category: 'other',
+        text: '車中泊スポットの現地報告を、タップで答えられるようにしました。スポットの詳細ページや地図に出る「ここに行ったことはありますか？」で「はい」を押すと、車中泊できたか・夜は静かだったか・トイレは使えたか・料金は掲載どおりだったかを選ぶだけで送れます。ひとことの記入は任意です。',
+        href: '/shachu-haku',
+        linkLabel: '車中泊マップ',
+      },
+      {
+        category: 'other',
+        text: '都道府県ごとの車中泊スポットのページの最後から、まだ載っていない車中泊場所を投稿できるようにしました。',
+        href: '/shachu-haku/pref',
+        linkLabel: '都道府県から探す',
+      },
+    ],
+  },
+  {
     date: '2026-12-12',
     items: [
       {
