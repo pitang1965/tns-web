@@ -81,7 +81,7 @@ export const anthropicDraftLlm: DraftLlm = {
     const response = await client.messages.create({
       model: MODEL,
       max_tokens: 4096,
-      system: buildSystemPrompt(),
+      system: buildSystemPrompt(input.lodgingStyle),
       tools: [DRAFT_TOOL] as unknown as Anthropic.Messages.ToolUnion[],
       tool_choice: { type: 'tool', name: TOOL_NAME },
       messages: [

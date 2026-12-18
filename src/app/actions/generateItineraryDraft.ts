@@ -15,6 +15,7 @@ import { checkFeasibility } from '@/lib/itineraryDraft/feasibility';
 import { buildPolyline } from '@/lib/itineraryDraft/geo';
 import {
   buildCandidatesByNight,
+  buildLodgingCandidatesByNight,
   getExcludedTypesFromCar,
 } from '@/lib/itineraryDraft/candidates';
 import { anthropicDraftLlm } from '@/lib/itineraryDraft/llm';
@@ -65,16 +66,21 @@ export async function generateItineraryDraftAction(
     distinctId = session.user.sub;
     tStart = Date.now();
     // 入力の enum/数値のみ（自由入力の地名・住所は含めない）。
+    // 宿泊施設スタイルでは好み・車の条件を画面で隠すので、残った値を記録しない（ADR-0013）
+    const isLodging = input.lodgingStyle === 'lodging';
     baseProps = () => ({
       numberOfNights: input.numberOfNights,
       dailyDistanceKm: input.dailyDistanceKm,
-      persona: input.persona,
+      persona: isLodging ? undefined : input.persona,
       destinationsCount: input.destinations?.length ?? 0,
       roundTrip: input.roundTrip === true,
       departureTimeOfDay: input.departureTimeOfDay,
       useExpressways: input.useExpressways === true,
-      carHeightOver21m: input.carHeightOver21m === true,
-      carLengthOver5m: input.carLengthOver5m === true,
+      lodgingStyle: input.lodgingStyle ?? 'car',
+      carHeightOver21m: isLodging
+        ? undefined
+        : input.carHeightOver21m === true,
+      carLengthOver5m: isLodging ? undefined : input.carLengthOver5m === true,
       unlimited: access.unlimited === true,
     });
 
@@ -127,12 +133,14 @@ export async function generateItineraryDraftAction(
       input.carHeightOver21m,
       input.carLengthOver5m,
     );
-    const nightPools = await buildCandidatesByNight(
-      polyline,
-      input.numberOfNights,
-      input.persona,
-      excludedTypes,
-    );
+    const nightPools = isLodging
+      ? buildLodgingCandidatesByNight(polyline, input.numberOfNights)
+      : await buildCandidatesByNight(
+          polyline,
+          input.numberOfNights,
+          input.persona,
+          excludedTypes,
+        );
     // 走行日数 = 泊数 + 1。最終日は帰着日で泊地なし（空の候補）。
     const candidatesByDay = [...nightPools, []];
 

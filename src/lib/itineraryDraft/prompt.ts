@@ -2,6 +2,7 @@ import {
   CandidateSpot,
   DepartureTimeOfDay,
   GenerateDraftInput,
+  LodgingStyle,
   PlaceType,
 } from './types';
 import { PERSONAS } from '@/lib/diagnosisScoring';
@@ -31,7 +32,19 @@ const DEPARTURE_GUIDE: Record<DepartureTimeOfDay, string> = {
   evening: '夕方（19時ごろ）',
 };
 
-export function buildSystemPrompt(): string {
+// 宿泊施設スタイル（ADR-0013）で上の車中泊前提を上書きする指示。到着時刻はプロンプトで伝えるだけで、コードでは強制しない。
+const LODGING_RULES = [
+  '',
+  '## 宿泊スタイル: 宿泊施設（ホテル・旅館）— 以上の車中泊前提より優先する',
+  '- この旅行者は車中泊をせず、ホテル・旅館に泊まる。候補は車中泊スポットではなく「宿泊エリア」（宿を探す範囲）である。',
+  '- chosenSpotId は候補の宿泊エリアの spotId から選ぶ。システムが「宿泊: ◯◯」を日程末尾に自動で追加する。',
+  '- 特定の宿名（ホテル名・旅館名）を書かない。どの宿に泊まるかは旅行者が自分で選んで予約する。',
+  '- 到着時刻: 市街地は22時までに、温泉地・観光地は17時までに（夕食付きの旅館を想定）その夜の宿泊エリアへ着く。深夜〜早朝の到着はしない。',
+  '- 渋滞を避ける考え方（早朝の出発、最終日の早めの帰宅）は車中泊と同じでよい。',
+  '- 夕食・晩酌は宿泊エリアに着いてから、その周辺で行う。',
+];
+
+export function buildSystemPrompt(lodgingStyle: LodgingStyle = 'car'): string {
   return [
     'あなたは日本の車中泊旅（車旅）のプランナーです。',
     'ユーザーの希望と、システムが用意した「実在する車中泊スポットの候補」から、',
@@ -72,6 +85,7 @@ export function buildSystemPrompt(): string {
     '- 夕食・晩酌（飲酒を伴う食事）は、その夜の泊地に到着してから、泊地の徒歩圏で行う。飲酒後は運転しない（飲酒運転を避ける）ため、泊地から離れた場所へ戻って飲まない。晩酌派でも飲むのは泊地に着いてから。',
     '- 各日の時間割は、移動時間と滞在時間で破綻しない現実的なものにする（詰め込みすぎず、余白を許容する）。',
     '- description は簡潔な日本語で、その日の流れが分かるように書く。',
+    ...(lodgingStyle === 'lodging' ? LODGING_RULES : []),
   ].join('\n');
 }
 
@@ -103,10 +117,15 @@ export function buildUserContent(
             name: c.name,
             type: c.typeLabel,
             prefecture: c.prefecture,
-            isFree: c.isFree,
-            pricePerNight: c.pricePerNight ?? null,
-            hasPowerOutlet: c.hasPowerOutlet,
-            isQuietArea: c.isQuietArea,
+            // 宿泊エリアには料金・設備の情報が無いので出さない（ADR-0013）
+            ...(c.lodgingKind
+              ? {}
+              : {
+                  isFree: c.isFree,
+                  pricePerNight: c.pricePerNight ?? null,
+                  hasPowerOutlet: c.hasPowerOutlet,
+                  isQuietArea: c.isQuietArea,
+                }),
             distanceFromTargetKm: c.distanceFromTargetKm,
           }),
         )
@@ -120,7 +139,10 @@ export function buildUserContent(
     waypoints,
     `泊数: ${input.numberOfNights}泊${numberOfDays}日`,
     `1日の走行距離の上限: 約${input.dailyDistanceKm}km（中間日はこれより短くてよい）`,
-    `好み（ペルソナ）: ${persona?.name ?? input.persona} — ${persona?.description ?? ''}`,
+    // 宿泊施設スタイルでは画面で好みを隠すので、見えない値を結果に効かせない
+    input.lodgingStyle === 'lodging'
+      ? ''
+      : `好み（ペルソナ）: ${persona?.name ?? input.persona} — ${persona?.description ?? ''}`,
     `初日の出発: ${DEPARTURE_GUIDE[input.departureTimeOfDay ?? 'afternoon']}（目安。夕方発なら初日は観光を入れず移動主体に、朝発なら初日から観光を入れてよい）`,
     `高速道路: ${
       input.useExpressways === false

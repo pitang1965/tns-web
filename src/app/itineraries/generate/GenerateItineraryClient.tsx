@@ -41,7 +41,11 @@ import {
   generateItineraryDraftAction,
   type GenerateDraftResult,
 } from '@/app/actions/generateItineraryDraft';
-import type { NamedPlace, DepartureTimeOfDay } from '@/lib/itineraryDraft/types';
+import type {
+  NamedPlace,
+  DepartureTimeOfDay,
+  LodgingStyle,
+} from '@/lib/itineraryDraft/types';
 import type { PersonaType } from '@/data/schemas/diagnosisSchema';
 
 const PERSONA_OPTIONS: { value: PersonaType; label: string }[] = [
@@ -63,6 +67,11 @@ const DEPARTURE_OPTIONS: { value: DepartureTimeOfDay; label: string }[] = [
   { value: 'morning', label: '朝発' },
   { value: 'afternoon', label: '午後発' },
   { value: 'evening', label: '夕方発' },
+];
+
+const LODGING_STYLE_OPTIONS: { value: LodgingStyle; label: string }[] = [
+  { value: 'car', label: '車中泊' },
+  { value: 'lodging', label: 'ホテル・旅館等' },
 ];
 
 export function GenerateItineraryClient() {
@@ -91,6 +100,8 @@ export function GenerateItineraryClient() {
   const [carLengthOver, setCarLengthOver] = useState(false);
   const [roundTrip, setRoundTrip] = useState(true);
   const [useExpressways, setUseExpressways] = useState(true);
+  const [lodgingStyle, setLodgingStyle] = useState<LodgingStyle>('car');
+  const isLodging = lodgingStyle === 'lodging';
   const [departureTimeOfDay, setDepartureTimeOfDay] =
     useState<DepartureTimeOfDay>('afternoon');
   const [startDate, setStartDate] = useState('');
@@ -189,6 +200,7 @@ export function GenerateItineraryClient() {
         persona,
         departureTimeOfDay,
         useExpressways,
+        lodgingStyle,
         carHeightOver21m: carHeightOver || undefined,
         carLengthOver5m: carLengthOver || undefined,
         startDate: startDate || undefined,
@@ -287,7 +299,7 @@ export function GenerateItineraryClient() {
           AIで旅程の下書きを作る
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          出発地・目的地・泊数・好みから、実在の車中泊スポットを軸にした旅程ドラフトを生成します。
+          出発地・目的地・泊数・好みから、実在の車中泊スポット（または宿泊エリア）を軸にした旅程ドラフトを生成します。
         </p>
         <div className="mt-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 px-3 py-1 text-sm font-medium">
@@ -457,7 +469,23 @@ export function GenerateItineraryClient() {
             初日の出発は渋滞を避ける時間帯の目安です。生成後に各日の時刻はずらせます。
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium">宿泊スタイル</label>
+              <select
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={lodgingStyle}
+                onChange={(e) =>
+                  setLodgingStyle(e.target.value as LodgingStyle)
+                }
+              >
+                {LODGING_STYLE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div>
               <label className="text-sm font-medium">1日の走行距離の目安</label>
               <select
@@ -472,38 +500,48 @@ export function GenerateItineraryClient() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="text-sm font-medium">車中泊の好み</label>
-              <select
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                value={persona}
-                onChange={(e) => setPersona(e.target.value as PersonaType)}
-              >
-                {PERSONA_OPTIONS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!isLodging && (
+              <div>
+                <label className="text-sm font-medium">車中泊の好み</label>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  value={persona}
+                  onChange={(e) => setPersona(e.target.value as PersonaType)}
+                >
+                  {PERSONA_OPTIONS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap gap-4 text-sm">
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <Checkbox
-                checked={carHeightOver}
-                onCheckedChange={(c) => setCarHeightOver(c === true)}
-              />
-              車高2.1m超
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <Checkbox
-                checked={carLengthOver}
-                onCheckedChange={(c) => setCarLengthOver(c === true)}
-              />
-              全長5m超
-            </label>
-          </div>
+          {isLodging && (
+            <p className="text-xs text-muted-foreground">
+              各夜は宿を探すエリア（駅前・温泉地など）を提案します。宿はご自身で選んで予約してください。
+            </p>
+          )}
+
+          {!isLodging && (
+            <div className="flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <Checkbox
+                  checked={carHeightOver}
+                  onCheckedChange={(c) => setCarHeightOver(c === true)}
+                />
+                車高2.1m超
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <Checkbox
+                  checked={carLengthOver}
+                  onCheckedChange={(c) => setCarLengthOver(c === true)}
+                />
+                全長5m超
+              </label>
+            </div>
+          )}
 
           <div>
             <label className="text-sm font-medium">タイトル（任意）</label>

@@ -22,6 +22,22 @@ export type NamedPlace = {
 // 目安時刻: morning≈9時 / afternoon≈13時 / evening≈19時。生成後は「ずらす機能」で微調整可。
 export type DepartureTimeOfDay = 'morning' | 'afternoon' | 'evening';
 
+// 宿泊スタイル（ADR-0013）。car=車中泊（既定）/ lodging=宿泊施設（ホテル・旅館）
+export type LodgingStyle = 'car' | 'lodging';
+
+// 宿泊エリアの種類（ADR-0013）。urban=市街地 / resort=温泉地・観光地
+export type LodgingKind = 'urban' | 'resort';
+
+// 宿泊エリア一覧（src/data/lodgingAreas.json）の1件
+export type LodgingArea = {
+  id: string;
+  name: string;
+  kind: LodgingKind;
+  prefecture: string;
+  lat: number;
+  lng: number;
+};
+
 // 旅程ドラフト生成の入力（ADR-0008）
 export type GenerateDraftInput = {
   startLocation: NamedPlace; // 出発地（往復なら復路の終点も兼ねる）
@@ -34,6 +50,7 @@ export type GenerateDraftInput = {
   carLengthOver5m?: boolean; // 全長5m超（種別除外に使用）
   departureTimeOfDay?: DepartureTimeOfDay; // 初日の出発時間帯（既定 afternoon）
   useExpressways?: boolean; // 高速道路を使う（既定 true）。false で下道中心（時間の目安のみ・距離モデルは不変）
+  lodgingStyle?: LodgingStyle; // 宿泊スタイル（既定 car）。lodging では泊地を宿泊エリアから選ぶ（ADR-0013）
   startDate?: string; // 開始日（ISO文字列、任意）
   title?: string; // タイトル（任意。未指定ならLLMが命名）
 };
@@ -55,6 +72,7 @@ export type CandidateSpot = {
   address?: string | null;
   url?: string | null;
   nearbyBath?: LatLng; // 泊地近傍の入浴施設座標（DB由来のグラウンディング用）
+  lodgingKind?: LodgingKind; // あれば宿泊エリア（ADR-0013）。車中泊スポットには無い
 };
 
 // LLM の構造化出力（tool use）
@@ -81,5 +99,7 @@ export type LlmDraftOutput = {
 // パイプラインの定数
 export const DETOUR_FACTOR = 1.3; // 直線距離→走行距離の回り道係数
 export const CORRIDOR_BUFFER_KM = 25; // 経路回廊のバッファ
+// 宿泊エリアは車中泊スポットよりまばらなので広く探す（ADR-0013。目安値、実測で調整）
+export const LODGING_CORRIDOR_BUFFER_KM = 50;
 export const CANDIDATES_PER_NIGHT = 6; // 1夜あたりLLMに見せる候補数（3〜8の中間）
 export const FEASIBILITY_TOLERANCE = 1.15; // 実現可能性判定の許容倍率

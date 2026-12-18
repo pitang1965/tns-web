@@ -153,6 +153,27 @@ async function buildDaytimeActivity(a: LlmActivity, resolveGeo: GeoResolver) {
 
 // 候補（実在スポット）→ 泊地アクティビティ。値は DB の正データで作る（LLM出力は使わない）
 function buildOvernightActivity(spot: CandidateSpot) {
+  // 宿泊エリア（ADR-0013）: 特定の宿ではなく宿を探す範囲。宿は利用者が選んで予約する。
+  if (spot.lodgingKind) {
+    return {
+      id: randomUUID(),
+      title: `宿泊: ${spot.name}`,
+      place: {
+        name: spot.name,
+        type: 'HOTEL' as PlaceType,
+        address: null,
+        location: {
+          latitude: spot.location.lat,
+          longitude: spot.location.lng,
+        },
+      },
+      description: `泊地（宿泊エリア・${spot.typeLabel}）。この周辺で宿を探して予約してください。`,
+      startTime: null,
+      endTime: null,
+      cost: null,
+      url: undefined,
+    };
+  }
   const priceText = spot.isFree
     ? '無料'
     : spot.pricePerNight != null
@@ -401,7 +422,8 @@ export async function buildDraftFromLlm(params: {
       // 内包するものが対象（泊地は車中泊エントリだけで表す）。出発/帰着アンカーは
       // その日の泊地名と一致しないため巻き込まない。
       const spotKey = normName(spot.name);
-      if (spotKey.length >= 3) {
+      // 宿泊エリア（草津温泉など）は目的地と同名になりうるため、目的地の予定を消さないよう対象外（ADR-0013）
+      if (spotKey.length >= 3 && !spot.lodgingKind) {
         // 前方一致で判定（「◯◯で夜明かし」＝泊地名が先頭／完全一致を捉えつつ、
         // 「道の駅富士川楽座」のような別スポットの巻き込みを避ける）。
         activities = activities.filter(
@@ -415,7 +437,7 @@ export async function buildDraftFromLlm(params: {
     } else if (!isLastDay) {
       // 最終日以外で候補ゼロ = 部分成立（ADR-0008 の段階緩和の最後の受け皿）
       notes.push(
-        `${i + 1}日目は条件に合う車中泊スポットが見つかりませんでした。手動で泊地を追加してください。`,
+        `${i + 1}日目は条件に合う${input.lodgingStyle === 'lodging' ? '宿泊エリア' : '車中泊スポット'}が見つかりませんでした。手動で泊地を追加してください。`,
       );
     }
 

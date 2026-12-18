@@ -6,7 +6,22 @@ import {
 import { PersonaType } from '@/data/schemas/diagnosisSchema';
 import { PERSONAS } from '@/lib/diagnosisScoring';
 import { haversineKm, pointAtFraction, pointToPolylineKm } from './geo';
-import { CANDIDATES_PER_NIGHT, CORRIDOR_BUFFER_KM, CandidateSpot, LatLng } from './types';
+import {
+  CANDIDATES_PER_NIGHT,
+  CORRIDOR_BUFFER_KM,
+  CandidateSpot,
+  LatLng,
+  LODGING_CORRIDOR_BUFFER_KM,
+  LodgingArea,
+} from './types';
+import lodgingAreasJson from '@/data/lodgingAreas.json';
+
+const LODGING_AREAS = lodgingAreasJson as LodgingArea[];
+
+const LODGING_KIND_LABELS: Record<LodgingArea['kind'], string> = {
+  urban: '市街地（ビジネスホテル中心）',
+  resort: '温泉地・観光地（旅館中心）',
+};
 
 /**
  * 車高・全長から泊まれないスポット種別を除外する（診断ロジックと同じ規則）。
@@ -145,6 +160,49 @@ export async function buildCandidatesByNight(
       excludedTypes,
     );
     result.push(candidates);
+  }
+  return result;
+}
+
+/**
+ * 宿泊施設スタイルの泊地候補（ADR-0013）。自前の宿泊エリア一覧から、各夜の目標地点の
+ * 周辺・経路回廊内にあるものを近い順に選ぶ。車中泊と同じく LLM は候補idから選ぶだけ。
+ * 目標地点の配置は buildCandidatesByNight と同じ（走行日数で均等配置）。
+ */
+export function buildLodgingCandidatesByNight(
+  polyline: LatLng[],
+  numberOfNights: number,
+  areas: LodgingArea[] = LODGING_AREAS,
+): CandidateSpot[][] {
+  const result: CandidateSpot[][] = [];
+  for (let k = 0; k < numberOfNights; k++) {
+    const target = pointAtFraction(polyline, (k + 1) / (numberOfNights + 1));
+    const nearby = areas
+      .map((a) => ({ a, km: haversineKm({ lat: a.lat, lng: a.lng }, target) }))
+      .filter(
+        ({ a, km }) =>
+          km <= LODGING_CORRIDOR_BUFFER_KM &&
+          pointToPolylineKm({ lat: a.lat, lng: a.lng }, polyline) <=
+            LODGING_CORRIDOR_BUFFER_KM,
+      )
+      .sort((x, y) => x.km - y.km)
+      .slice(0, CANDIDATES_PER_NIGHT);
+    result.push(
+      nearby.map(({ a, km }) => ({
+        spotId: `lodging:${a.id}`,
+        name: a.name,
+        type: 'other',
+        typeLabel: LODGING_KIND_LABELS[a.kind],
+        prefecture: a.prefecture,
+        isFree: false,
+        hasPowerOutlet: false,
+        hasRoof: false,
+        isQuietArea: false,
+        distanceFromTargetKm: Math.round(km * 10) / 10,
+        location: { lat: a.lat, lng: a.lng },
+        lodgingKind: a.kind,
+      })),
+    );
   }
   return result;
 }

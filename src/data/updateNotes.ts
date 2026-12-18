@@ -30,6 +30,17 @@ export const updateCategoryLabel: Record<UpdateCategory, string> = {
 // 新しい順（先頭が最新）に並べる
 export const updateNotes: UpdateEntry[] = [
   {
+    date: '2026-12-18',
+    items: [
+      {
+        category: 'new',
+        text: 'AIで旅程の下書きを作る機能で、泊まり方を「車中泊」と「ホテル・旅館等」から選べるようになりました。「ホテル・旅館等」を選ぶと、各夜は駅前や温泉地など宿を探すエリアを提案します。宿はご自身で選んで予約してください。この機能は現在、一部の方への先行提供中です。',
+        href: '/itineraries/generate',
+        linkLabel: 'AIで下書き',
+      },
+    ],
+  },
+  {
     date: '2026-12-15',
     items: [
       {
