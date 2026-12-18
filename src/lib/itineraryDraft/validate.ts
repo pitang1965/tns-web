@@ -167,7 +167,7 @@ function buildOvernightActivity(spot: CandidateSpot) {
           longitude: spot.location.lng,
         },
       },
-      description: `泊地（宿泊エリア・${spot.typeLabel}）。この周辺で宿を探して予約してください。`,
+      description: `宿泊エリア（${spot.lodgingKind === 'urban' ? '市街地' : '温泉地・観光地'}）。宿は各自でご予約ください。`,
       startTime: null,
       endTime: null,
       cost: null,
